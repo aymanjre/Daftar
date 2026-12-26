@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دفتر الديون</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:16px;background:#f6f6f4;color:#222}
+input,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #bbb;box-sizing:border-box}
+input{width:100%;margin-bottom:8px}
+button{background:#0a6b50;color:#fff;border:0;cursor:pointer}
+.row{display:flex;gap:8px}.row button{flex:1}
+.card{background:#fff;padding:12px;border-radius:10px;margin-top:10px}
+.pay{background:#555}
+.del{background:none;color:#a00;padding:8px 0}
+</style>
+</head>
+<body>
+<h1>دفتر الديون</h1>
+<input id="name" placeholder="اسم الزبون">
+<input id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="المبلغ بالدرهم">
+<div class="row">
+  <button id="add">إضافة دين</button>
+  <button id="pay" class="pay">تسجيل دفعة</button>
+</div>
+<h2 id="total"></h2>
+<input id="search" placeholder="ابحث عن زبون">
+<div id="list"></div>
+<script>
+const KEY = 'daftar';
+const $ = id => document.getElementById(id);
+let data = {};
+try {
+  data = JSON.parse(localStorage.getItem(KEY)) || {};
+} catch (e) {}
+
+// المبالغ محفوظة بالسنتيم لتفادي أخطاء الكسور
+const dh = c => (c / 100).toFixed(2) + ' درهم';
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data));
+  } catch (e) {
+    alert('تعذر الحفظ على هذا الجهاز');
+  }
+}
+
+function change(sign) {
+  const name = $('name').value.trim();
+  const cents = Math.round(Number($('amount').value) * 100);
+  if (!name || !(cents > 0)) return alert('أدخل الاسم ومبلغاً أكبر من صفر');
+  const known = Object.hasOwn(data, name);
+  if (sign < 0 && !known) return alert('هذا الزبون غير مسجل');
+  data[name] = (known ? data[name] : 0) + sign * cents;
+  save();
+  $('name').value = $('amount').value = '';
+  render();
+}
+
+function render() {
+  const q = $('search').value.trim();
+  $('list').textContent = '';
+  let total = 0;
+  for (const [name, cents] of Object.entries(data)) {
+    if (cents > 0) total += cents;
+    if (!name.includes(q)) continue;
+    const card = document.createElement('div');
+    card.className = 'card';
+    const text = document.createElement('div');
+    text.textContent = name + ': ' + (cents < 0 ? 'له عندك ' + dh(-cents) : dh(cents));
+    text.onclick = () => { $('name').value = name; $('amount').focus(); };
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = 'حذف';
+    del.onclick = () => {
+      if (confirm('حذف ' + name + '؟')) { delete data[name]; save(); render(); }
+    };
+    card.append(text, del);
+    $('list').append(card);
+  }
+  $('total').textContent = 'مجموع الديون: ' + dh(total);
+}
+
+$('add').onclick = () => change(1);
+$('pay').onclick = () => change(-1);
+$('search').oninput = render;
+render();
+</script>
+</body>
+</html>
